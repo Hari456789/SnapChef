@@ -14,7 +14,11 @@ import '../models/cook_setup.dart';
 import '../models/recipe.dart';
 
 const kModelName = 'gemini-3.6-flash'; // exact name from the docs
-const kChefTimeout = Duration(seconds: 45); // stop waiting after this long
+const kChefTimeout = Duration(seconds: 60); // stop waiting after this long
+
+// Gemini can "think" before it answers. Recipes and photo labels are simple
+// tasks, so the minimal level gives good answers with much less waiting.
+final _quickThinking = ThinkingConfig.withThinkingLevel(ThinkingLevel.minimal);
 
 /// What the app needs from a chef. The screens depend on this description and
 /// not on Gemini, so tests can plug in a fake chef.
@@ -51,6 +55,8 @@ String buildRecipePrompt(
     '- Not every listed ingredient has to be used.',
     '- Set "have" to true for listed ingredients and for water, salt and oil. '
         'Set it to false for everything else, and keep those few.',
+    '- In "quantity" write only the amount, such as "300 g". Put any '
+        'preparation after the name, such as "chicken, cut small".',
     '- Write 4 to 8 short steps. Set "minutes" on a step only when the cook '
         'has to wait or time something; otherwise use 0.',
     '- If the listed items are not food, use an empty title.',
@@ -63,6 +69,7 @@ class GeminiChef implements ChefService {
   late final _recipeModel = FirebaseAI.googleAI().generativeModel(
     model: kModelName,
     generationConfig: GenerationConfig(
+      thinkingConfig: _quickThinking,
       responseMimeType: 'application/json', // answer with JSON, not prose
       // The schema is a form that the AI must fill in, so the app always
       // receives the same fields and never has to guess where a step starts.
@@ -101,6 +108,7 @@ class GeminiChef implements ChefService {
   late final _photoModel = FirebaseAI.googleAI().generativeModel(
     model: kModelName,
     generationConfig: GenerationConfig(
+      thinkingConfig: _quickThinking,
       responseMimeType: 'application/json',
       responseSchema: Schema.array(items: Schema.string()),
     ),
@@ -144,9 +152,19 @@ class GeminiChef implements ChefService {
 
   /// Sends one request and decodes the JSON answer.
   Future<dynamic> _ask(GenerativeModel model, Content content) async {
+    final watch = Stopwatch()..start(); // measures how long the AI takes
     final response = await model
         .generateContent([content])
         .timeout(kChefTimeout); // throws TimeoutException when it is too slow
+    if (kDebugMode) {
+      // Tokens are the pieces of words that the AI reads and writes.
+      final usage = response.usageMetadata;
+      debugPrint(
+        'Chef answered in ${watch.elapsed.inMilliseconds} ms, '
+        'thinking ${usage?.thoughtsTokenCount ?? 0} tokens, '
+        'answer ${usage?.candidatesTokenCount ?? 0} tokens',
+      );
+    }
     final text = response.text?.trim() ?? '';
     if (text.isEmpty) {
       throw const FormatException(
@@ -182,7 +200,8 @@ String imageMimeType(Uint8List bytes) {
 String chefErrorMessage(Object error) {
   debugPrint('Chef error: $error'); // full details for the developer
   if (error is TimeoutException) {
-    return 'Request timed out. Please check your internet and try again.';
+    return 'The chef took too long to answer. Please try again, and check '
+        'your internet if this keeps happening.';
   }
   // FormatExceptions thrown in this app already have friendly messages.
   if (error is FormatException) return error.message;

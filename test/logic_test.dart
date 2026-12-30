@@ -55,7 +55,7 @@ void main() {
   });
 
   test('errors become friendly messages', () {
-    expect(chefErrorMessage(TimeoutException('')), contains('timed out'));
+    expect(chefErrorMessage(TimeoutException('')), contains('too long'));
     expect(chefErrorMessage(Exception('Quota hit')), contains('limit'));
     expect(
       chefErrorMessage(Exception('Firebase App Check token is invalid.')),

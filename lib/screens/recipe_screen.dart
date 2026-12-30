@@ -70,22 +70,27 @@ class RecipeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      // A large button that floats above the page while it scrolls.
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => CookingModeScreen(recipe: recipe),
-          ),
+      // A fixed bar below the page, so the button never covers the recipe.
+      bottomNavigationBar: SafeArea(
+        child: PageWidthBar(
+          children: [
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CookingModeScreen(recipe: recipe),
+                ),
+              ),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Start cooking'),
+            ),
+          ],
         ),
-        icon: const Icon(Icons.play_arrow),
-        label: const Text('Start cooking'),
       ),
       body: SelectionArea(
         // SelectionArea lets the user select and copy any text.
         child: PageWidth(
           child: ListView(
-            // Extra space below, so the floating button never hides the text.
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
               Text(recipe.title, style: theme.textTheme.headlineMedium),
               if (recipe.description.isNotEmpty) ...[

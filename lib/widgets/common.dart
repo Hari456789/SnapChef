@@ -24,6 +24,36 @@ class PageWidth extends StatelessWidget {
   }
 }
 
+/// The fixed area at the bottom that holds the main button.
+class PageWidthBar extends StatelessWidget {
+  const PageWidthBar({
+    super.key,
+    this.maxHeight = double.infinity, // no limit unless a screen sets one
+    required this.children,
+  });
+
+  final double maxHeight; // the bar scrolls if it would be taller than this
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      heightFactor: 1, // only as tall as its content
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 720, maxHeight: maxHeight),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch, // full-width button
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Icon, title and hint, shown when a list has nothing in it.
 class EmptyState extends StatelessWidget {
   const EmptyState({

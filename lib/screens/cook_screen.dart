@@ -360,7 +360,15 @@ class _CookScreenState extends ConsumerState<CookScreen> {
                       child: CircularProgressIndicator(strokeWidth: 3),
                     ),
                     const SizedBox(width: 16),
-                    const Expanded(child: Text('The chef is thinking...')),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('The chef is thinking...'),
+                          Text('This usually takes about 30 seconds.'),
+                        ],
+                      ),
+                    ),
                     TextButton(
                       onPressed: _cancelCooking,
                       child: const Text('Cancel'),
@@ -587,36 +595,6 @@ class _CookScreenState extends ConsumerState<CookScreen> {
                 _setupNotifier.update(setup.copyWith(avoid: text)),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The fixed area at the bottom that holds the main button.
-class PageWidthBar extends StatelessWidget {
-  const PageWidthBar({
-    super.key,
-    required this.maxHeight,
-    required this.children,
-  });
-
-  final double maxHeight; // the bar scrolls if it would be taller than this
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      heightFactor: 1, // only as tall as its content
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 720, maxHeight: maxHeight),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch, // full-width button
-            children: children,
-          ),
-        ),
       ),
     );
   }
