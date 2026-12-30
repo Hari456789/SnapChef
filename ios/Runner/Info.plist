@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Snapchef</string>
+	<string>SnapChef</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,6 +22,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- iOS shows these sentences when it asks for permission. Without them the
+	     app is closed as soon as it opens the camera or the photo library. -->
+	<key>NSCameraUsageDescription</key>
+	<string>SnapChef uses the camera to recognise your ingredients.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SnapChef reads the photo you choose to recognise your ingredients.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

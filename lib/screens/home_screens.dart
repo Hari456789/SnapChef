@@ -1,85 +1,144 @@
-import 'package:firebase_ai/firebase_ai.dart';
-import 'package:flutter/material.dart';
+// WHAT THIS FILE IS FOR
+// The frame of the app: the top bar and the navigation between three tabs.
 
-import '../ai/chef_ai.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+import '../state/providers.dart';
+import 'cook_screen.dart';
+import 'recipes_screen.dart';
+import 'shopping_screen.dart';
+
+// ConsumerStatefulWidget = a widget with its own state (the open tab) that can
+// also read Riverpod providers through `ref`.
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key, this.startupError, this.storageWarning});
+
+  /// Set when Firebase could not start, so the AI is not available.
+  final String? startupError;
+
+  /// Set when the database could not be opened, so nothing will be kept.
+  final String? storageWarning;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  final _controller = TextEditingController(text: 'rice, egg, onion');
-  String _answer = '';
-  bool _loading = false;
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  int _tab = 0; // 0 = Cook, 1 = Recipes, 2 = Shopping
 
-  Future<void> _cook() async {
-    final ingredients = _controller.text.trim();
-    if (ingredients.isEmpty) {
-      setState(() => _answer = 'Please enter at least one ingredient.');
-      return;
-    }
+  // Rotating the phone switches between the bottom bar and the side rail,
+  // which moves the pages to another place in the widget tree. A GlobalKey
+  // lets Flutter move them with their state instead of creating them again.
+  final _pagesKey = GlobalKey();
 
-    setState(() {
-      _loading = true;
-      _answer = '';
-    });
-
-    // A good prompt = ROLE + TASK + FORMAT + RULES
-    final prompt = '''
-ROLE: You are a Kerala home cook.
-TASK: Suggest ONE dish using: $ingredients.
-FORMAT: dish name, cooking time, then 5 short numbered steps.
-RULES: use only common kitchen items; keep it under 120 words.
-''';
-
-    try {
-      final res = await textModel.generateContent([Content.text(prompt)]);
-      if (!mounted) return;
-      setState(() => _answer = res.text ?? 'No answer');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _answer = 'Error: $e');
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void _openTab(int index) {
+    FocusScope.of(context).unfocus(); // close the keyboard
+    setState(() => _tab = index); // setState redraws this widget
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('SnapChef')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _controller,
-            decoration: const InputDecoration(
-              labelText: 'What do you have?',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _loading ? null : _cook,
-            icon: const Icon(Icons.restaurant),
-            label: const Text('Cook'),
-          ),
-          const SizedBox(height: 16),
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          Text(_answer, style: const TextStyle(fontSize: 16)),
-        ],
+    // Wide windows get a side rail; phones get a bar at the bottom.
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    // Number of things still to buy, shown as a badge on the tab icon.
+    final toBuy = ref.watch(shoppingProvider).where((e) => !e.done).length;
+
+    // (label, icon when closed, icon when open) - used by both layouts.
+    final tabs = [
+      ('Cook', const Icon(Icons.restaurant), const Icon(Icons.restaurant)),
+      (
+        'Recipes',
+        const Icon(Icons.menu_book_outlined),
+        const Icon(Icons.menu_book),
       ),
+      (
+        'Shopping',
+        Badge.count(
+          count: toBuy,
+          isLabelVisible: toBuy > 0, // no badge when the list is finished
+          child: const Icon(Icons.shopping_basket_outlined),
+        ),
+        const Icon(Icons.shopping_basket),
+      ),
+    ];
+
+    // IndexedStack keeps all three tabs alive and shows one, so typed text and
+    // the scroll position survive when the user switches tabs.
+    final pages = IndexedStack(
+      key: _pagesKey,
+      index: _tab,
+      children: [
+        CookScreen(
+          active: _tab == 0,
+          startupError: widget.startupError,
+          storageWarning: widget.storageWarning,
+        ),
+        const RecipesScreen(),
+        const ShoppingScreen(),
+      ],
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('SnapChef'),
+        actions: const [_ThemeMenu()],
+      ),
+      body: !wide
+          ? pages
+          : Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _tab,
+                  onDestinationSelected: _openTab,
+                  labelType: NavigationRailLabelType.all,
+                  destinations: [
+                    // Takes the three values out of each entry above.
+                    for (final (label, icon, selected) in tabs)
+                      NavigationRailDestination(
+                        icon: icon,
+                        selectedIcon: selected,
+                        label: Text(label),
+                      ),
+                  ],
+                ),
+                Expanded(child: pages), // the page fills the remaining width
+              ],
+            ),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: _openTab,
+              destinations: [
+                for (final (label, icon, selected) in tabs)
+                  NavigationDestination(
+                    icon: icon,
+                    selectedIcon: selected,
+                    label: label,
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// The top-right menu for choosing the light or dark appearance.
+class _ThemeMenu extends ConsumerWidget {
+  const _ThemeMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<ThemeMode>(
+      tooltip: 'Appearance',
+      icon: const Icon(Icons.brightness_6_outlined),
+      initialValue: ref.watch(themeModeProvider), // highlights the current one
+      onSelected: ref.read(themeModeProvider.notifier).set,
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: ThemeMode.system, child: Text('Use device theme')),
+        PopupMenuItem(value: ThemeMode.light, child: Text('Light')),
+        PopupMenuItem(value: ThemeMode.dark, child: Text('Dark')),
+      ],
     );
   }
 }
